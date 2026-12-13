@@ -4,20 +4,18 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"github.com/joho/godotenv"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
+	"example.com/go-crud-api/models"
 	"example.com/go-crud-api/repositories"
 )
 
 var MovieRepo repositories.MovieRepository
-func InitPostgresDB() {
-	err := godotenv.Load(".env")
-	if err != nil {
-		log.Fatal("Error loading .env file", err)
-	}
+var UserRepo repositories.UserRepository
 
+func InitPostgresDB() {
 	databaseURL := os.Getenv("DATABASE_URL")
 	dsn := databaseURL
 	if dsn == "" {
@@ -36,6 +34,9 @@ func InitPostgresDB() {
 		log.Fatal(err)
 	}
 
-	db.AutoMigrate(&repositories.Movie{})
+	if err := db.AutoMigrate(&repositories.Movie{}, &models.User{}); err != nil {
+		log.Fatal(err)
+	}
 	MovieRepo = repositories.NewGormMovieRepository(db)
+	UserRepo = repositories.NewGormUserRepository(db)
 }
