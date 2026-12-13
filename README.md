@@ -55,15 +55,20 @@ Follow these instructions to set up and run the project on your local machine.
    Create a PostgreSQL database and configure the environment variables as described below.
 
 4. **Set up environment variables:**
-   Create a `.env` file in the project root with the following content:
+   Generate a unique JWT key with at least 32 bytes of entropy:
+   ```sh
+   openssl rand -base64 32
+   ```
+   Add the generated value to a `.env` file in the project root along with the database settings. Do not commit the generated value:
    ```env
    DB_HOST=localhost
    DB_PORT=5432
    DB_USER=your_db_user
    DB_NAME=your_db_name
    DB_PASSWORD=your_db_password
-   JWT_SECRET_KEY=your_secret_key
+   JWT_SECRET_KEY=<paste generated value here>
    ```
+   `JWT_SECRET_KEY` is required at startup. Existing users must be stored in the database with a bcrypt-hashed password before they can log in.
 
 ## 🏃 Running the Application
 
@@ -81,7 +86,7 @@ Follow these instructions to set up and run the project on your local machine.
 
 - **Login (Generate JWT Token):**
   ```http
-  POST /auth/login
+  POST /login
   ```
   Request body:
   ```json
@@ -188,6 +193,7 @@ The application uses the following environment variables for configuration:
 - **DB_NAME**: The database name
 - **DB_PASSWORD**: The database password
 - **JWT_SECRET_KEY**: The secret key for JWT token generation
+  - Required; must contain at least 32 bytes. Generate a fresh value for each environment and store it outside source control.
 
 ## 🤝 Contributing
 

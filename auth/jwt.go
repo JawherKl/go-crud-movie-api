@@ -1,42 +1,65 @@
 package auth
 
 import (
-    "net/http"
-    "github.com/gin-gonic/gin"
 	"errors"
-	"time"
-	"github.com/dgrijalva/jwt-go"
-	"os"
 	"fmt"
-    "golang.org/x/crypto/bcrypt"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/dgrijalva/jwt-go"
+	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
 )
 
-var secretKey = []byte(os.Getenv("JWT_SECRET_KEY"))
+const minimumSecretKeyLength = 32
+
+func secretKey() ([]byte, error) {
+	key := strings.TrimSpace(os.Getenv("JWT_SECRET_KEY"))
+	if len([]byte(key)) < minimumSecretKeyLength {
+		return nil, fmt.Errorf("JWT_SECRET_KEY must be set to at least %d bytes", minimumSecretKeyLength)
+	}
+	return []byte(key), nil
+}
+
+func ValidateConfig() error {
+	_, err := secretKey()
+	return err
+}
 
 // GenerateToken generates a JWT token for the given user ID
 func GenerateToken(userID string) (string, error) {
+	key, err := secretKey()
+	if err != nil {
+		return "", err
+	}
+
 	expirationTime := time.Now().Add(24 * time.Hour) // Token expires in 24 hours
 	claims := &jwt.StandardClaims{
 		Issuer:    userID,
 		ExpiresAt: expirationTime.Unix(),
 	}
 
-	// Debugging: Print expiration time
-	fmt.Println("Token expires at:", expirationTime)
-
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(secretKey)
+	return token.SignedString(key)
 }
 
 // ValidateToken validates the token and returns the claims
 func ValidateToken(tokenString string) (*jwt.StandardClaims, error) {
+	key, err := secretKey()
+	if err != nil {
+		return nil, err
+	}
+
 	token, err := jwt.ParseWithClaims(tokenString, &jwt.StandardClaims{}, func(token *jwt.Token) (interface{}, error) {
-		return secretKey, nil
+		if token.Method != jwt.SigningMethodHS256 {
+			return nil, errors.New("unexpected signing method")
+		}
+		return key, nil
 	})
 
-	// Debugging: Print the error if there's one
 	if err != nil {
-		fmt.Println("Error parsing token:", err)
 		return nil, errors.New("invalid token")
 	}
 
@@ -82,15 +105,15 @@ func AuthMiddleware() gin.HandlerFunc {
 
 // HashPassword hashes the plain password
 func HashPassword(password string) (string, error) {
-    hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-    if err != nil {
-        return "", err
-    }
-    return string(hashedPassword), nil
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+	return string(hashedPassword), nil
 }
 
 // CheckPasswordHash checks if the given password matches the hashed password
 func CheckPasswordHash(password, hashedPassword string) bool {
-    err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(password))
-    return err == nil
+	err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(password))
+	return err == nil
 }
